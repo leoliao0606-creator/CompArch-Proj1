@@ -1,0 +1,14 @@
+# Build and FPGA synthesis outputs
+*.json
+*.asc
+*.bin
+*.blif
+
+# Simulation outputs
+*.vvp
+*.vcd
+a.out
+
+# Generated program memory files (keep .gitkeep)
+programs/build/*
+!programs/build/.gitkeep
