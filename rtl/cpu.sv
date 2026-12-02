@@ -40,16 +40,17 @@ module cpu (
     rv32i_pkg::wb_sel_t    wb_sel;
     logic                  mem_we;
     rv32i_pkg::pc_sel_t    pc_sel;
+    logic [2:0]            imm_src;
     logic                  illegal_op;
 
     // Datapath wires
     logic [31:0] rs1_val;
     logic [31:0] rs2_val;
-    logic [31:0] imm;
+    logic [31:0] imm_ext;
     logic [31:0] alu_a;
     logic [31:0] alu_b;
     logic [31:0] alu_y;
-    logic        branch_taken;
+    logic        br_taken;
     logic [31:0] wb_data;
     logic [31:0] pc_plus4;
     logic [31:0] next_pc;
@@ -67,6 +68,7 @@ module cpu (
         .wb_sel     (wb_sel),
         .mem_we     (mem_we),
         .pc_sel     (pc_sel),
+        .imm_src    (imm_src),
         .illegal_op (illegal_op)
     );
 
@@ -82,8 +84,9 @@ module cpu (
     );
 
     imm_gen u_imm (
-        .instr (IR),
-        .imm   (imm)
+        .inst    (IR),
+        .imm_src (imm_src),
+        .imm_ext (imm_ext)
     );
 
     alu u_alu (
@@ -94,15 +97,15 @@ module cpu (
     );
 
     branch_cmp u_cmp (
-        .a      (rs1_val),
-        .b      (rs2_val),
-        .funct3 (funct3_ir),
-        .taken  (branch_taken)
+        .a        (rs1_val),
+        .b        (rs2_val),
+        .br_type  (funct3_ir),
+        .br_taken (br_taken)
     );
 
     // ALU input multiplexers
-    assign alu_a = (alu_src_a == rv32i_pkg::ALU_A_PC)  ? PC  : rs1_val;
-    assign alu_b = (alu_src_b == rv32i_pkg::ALU_B_IMM) ? imm : rs2_val;
+    assign alu_a = (alu_src_a == rv32i_pkg::ALU_A_PC)  ? PC      : rs1_val;
+    assign alu_b = (alu_src_b == rv32i_pkg::ALU_B_IMM) ? imm_ext : rs2_val;
 
     // Writeback multiplexer
     always_comb begin
@@ -110,7 +113,7 @@ module cpu (
             rv32i_pkg::WB_ALU: wb_data = ALUOut;
             rv32i_pkg::WB_MEM: wb_data = dmem_data_out;
             rv32i_pkg::WB_PC4: wb_data = pc_plus4;
-            rv32i_pkg::WB_IMM: wb_data = imm;
+            rv32i_pkg::WB_IMM: wb_data = imm_ext;
             default:           wb_data = ALUOut;
         endcase
     end
@@ -120,6 +123,9 @@ module cpu (
     always_comb begin
         case (pc_sel)
             rv32i_pkg::PC_PC4:    next_pc = pc_plus4;
+            rv32i_pkg::PC_BRANCH: next_pc = br_taken ? (PC + imm_ext) : pc_plus4;
+            rv32i_pkg::PC_JAL:    next_pc = PC + imm_ext;
+            rv32i_pkg::PC_JALR:   next_pc = ALUOut & 32'hFFFFFFFE;
             default:              next_pc = pc_plus4;
         endcase
     end

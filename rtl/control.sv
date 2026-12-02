@@ -9,6 +9,7 @@ module control (
     output rv32i_pkg::wb_sel_t      wb_sel,
     output logic                    mem_we,
     output rv32i_pkg::pc_sel_t      pc_sel,
+    output logic [2:0]              imm_src,
     output logic                    illegal_op
 );
 
@@ -21,11 +22,12 @@ module control (
         wb_sel     = rv32i_pkg::WB_ALU;
         mem_we     = 1'b0;
         pc_sel     = rv32i_pkg::PC_PC4;
+        imm_src    = 3'b000;
         illegal_op = 1'b0;
 
         case (opcode)
             // Arithmetic / Upper Immediate
-            rv32i_pkg::OP_OP: begin
+            rv32i_pkg::OP_R_TYPE: begin
                 alu_src_a = rv32i_pkg::ALU_A_RS1;
                 alu_src_b = rv32i_pkg::ALU_B_RS2;
                 alu_op    = {funct7_5, funct3};
@@ -38,10 +40,12 @@ module control (
                 alu_op    = {(funct3 == 3'b101) ? funct7_5 : 1'b0, funct3};
                 rf_we     = 1'b1;
                 wb_sel    = rv32i_pkg::WB_ALU;
+                imm_src   = 3'b000;
             end
             rv32i_pkg::OP_LUI: begin
-                rf_we  = 1'b1;
-                wb_sel = rv32i_pkg::WB_IMM;
+                rf_we   = 1'b1;
+                wb_sel  = rv32i_pkg::WB_IMM;
+                imm_src = 3'b011;
             end
             rv32i_pkg::OP_AUIPC: begin
                 alu_src_a = rv32i_pkg::ALU_A_PC;
@@ -49,20 +53,59 @@ module control (
                 alu_op    = rv32i_pkg::ALU_ADD;
                 rf_we     = 1'b1;
                 wb_sel    = rv32i_pkg::WB_ALU;
+                imm_src   = 3'b011;
             end
 
             // Load / Store / Branch / Jump / Fence
             rv32i_pkg::OP_LOAD: begin
+                alu_src_a = rv32i_pkg::ALU_A_RS1;
+                alu_src_b = rv32i_pkg::ALU_B_IMM;
+                alu_op    = rv32i_pkg::ALU_ADD;
+                rf_we     = 1'b1;
+                wb_sel    = rv32i_pkg::WB_MEM;
+                mem_we    = 1'b0;
+                pc_sel    = rv32i_pkg::PC_PC4;
+                imm_src   = 3'b000;
             end
             rv32i_pkg::OP_STORE: begin
+                alu_src_a = rv32i_pkg::ALU_A_RS1;
+                alu_src_b = rv32i_pkg::ALU_B_IMM;
+                alu_op    = rv32i_pkg::ALU_ADD;
+                rf_we     = 1'b0;
+                mem_we    = 1'b1;
+                pc_sel    = rv32i_pkg::PC_PC4;
+                imm_src   = 3'b001;
             end
             rv32i_pkg::OP_BRANCH: begin
+                alu_src_a = rv32i_pkg::ALU_A_RS1;
+                alu_src_b = rv32i_pkg::ALU_B_RS2;
+                rf_we     = 1'b0;
+                mem_we    = 1'b0;
+                pc_sel    = rv32i_pkg::PC_BRANCH;
+                imm_src   = 3'b010;
             end
             rv32i_pkg::OP_JAL: begin
+                rf_we   = 1'b1;
+                wb_sel  = rv32i_pkg::WB_PC4;
+                mem_we  = 1'b0;
+                pc_sel  = rv32i_pkg::PC_JAL;
+                imm_src = 3'b100;
             end
             rv32i_pkg::OP_JALR: begin
+                alu_src_a = rv32i_pkg::ALU_A_RS1;
+                alu_src_b = rv32i_pkg::ALU_B_IMM;
+                alu_op    = rv32i_pkg::ALU_ADD;
+                rf_we     = 1'b1;
+                wb_sel    = rv32i_pkg::WB_PC4;
+                mem_we    = 1'b0;
+                pc_sel    = rv32i_pkg::PC_JALR;
+                imm_src   = 3'b000;
             end
             rv32i_pkg::OP_FENCE: begin
+                rf_we   = 1'b0;
+                mem_we  = 1'b0;
+                pc_sel  = rv32i_pkg::PC_PC4;
+                imm_src = 3'b000;
             end
 
             // Unknown / unsupported opcode

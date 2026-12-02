@@ -1,6 +1,7 @@
 TOP      = top
 PCF_FILE = iceBlinkPico.pcf
 PROG    ?= programs/build/rv32i_test
+EXPECT  ?=
 
 RTL_SRCS = \
 	rtl/rv32i_pkg.sv \
@@ -21,10 +22,10 @@ sim_alu:
 
 sim:
 	iverilog -g2012 -o cpu_tb.vvp -P cpu_tb.PROG=\"$(PROG)\" $(RTL_SRCS) tb/cpu_tb.sv
-	vvp cpu_tb.vvp
+	vvp cpu_tb.vvp $(if $(EXPECT),+EXPECT=$(EXPECT))
 
 build:
-	yosys -p "synth_ice40 -top $(TOP) -json $(TOP).json" $(RTL_SRCS)
+	yosys -q -p "synth_ice40 -top $(TOP) -json $(TOP).json" $(RTL_SRCS)
 	nextpnr-ice40 --up5k --package sg48 --json $(TOP).json --pcf $(PCF_FILE) --asc $(TOP).asc
 	icepack $(TOP).asc $(TOP).bin
 
