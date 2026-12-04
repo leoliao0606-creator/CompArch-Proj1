@@ -1,5 +1,6 @@
 module cpu (
     input  logic        clk,
+    input  logic        startup_reset,
     output logic [31:0] imem_address,
     input  logic [31:0] imem_data_out,
     output logic [31:0] dmem_address,
@@ -135,10 +136,10 @@ module cpu (
     assign dmem_address = ALUOut;
     assign dmem_data_in = rs2_val;
     assign funct3       = funct3_ir;
-    assign dmem_wren    = (state == rv32i_pkg::ST_MEM) && mem_we;
+    assign dmem_wren    = !startup_reset && (state == rv32i_pkg::ST_MEM) && mem_we;
 
     // Register file write enable gated by WB state
-    assign rf_wen = (state == rv32i_pkg::ST_WB) && rf_we;
+    assign rf_wen = !startup_reset && (state == rv32i_pkg::ST_WB) && rf_we;
 
     // Next-state logic (5-stage multicycle + HALT)
     always_comb begin
@@ -158,21 +159,28 @@ module cpu (
 
     // Sequential state and datapath registers
     always_ff @(posedge clk) begin
-        state <= next_state;
+        if (startup_reset) begin
+            state  <= rv32i_pkg::ST_FETCH;
+            PC     <= 32'h00001000;
+            IR     <= 32'd0;
+            ALUOut <= 32'd0;
+        end else begin
+            state <= next_state;
 
-        case (state)
-            rv32i_pkg::ST_DECODE: begin
-                IR <= imem_data_out;
-            end
-            rv32i_pkg::ST_EXECUTE: begin
-                ALUOut <= alu_y;
-            end
-            rv32i_pkg::ST_WB: begin
-                PC <= next_pc;
-            end
-            default: begin
-            end
-        endcase
+            case (state)
+                rv32i_pkg::ST_DECODE: begin
+                    IR <= imem_data_out;
+                end
+                rv32i_pkg::ST_EXECUTE: begin
+                    ALUOut <= alu_y;
+                end
+                rv32i_pkg::ST_WB: begin
+                    PC <= next_pc;
+                end
+                default: begin
+                end
+            endcase
+        end
     end
 
 endmodule

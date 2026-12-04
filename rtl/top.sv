@@ -22,7 +22,20 @@ module top #(
     logic green;
     logic blue;
 
+    // Keep the CPU in FETCH while the board clock and instruction RAM start.
+    logic [11:0] startup_count = 12'd0;
+    logic startup_reset = 1'b1;
+
+    always_ff @(posedge clk) begin
+        if (startup_reset) begin
+            startup_count <= startup_count + 1'b1;
+            if (&startup_count)
+                startup_reset <= 1'b0;
+        end
+    end
+
     cpu u_cpu (
+        .startup_reset (startup_reset),
         .clk           (clk),
         .imem_address  (imem_address),
         .imem_data_out (imem_data_out),
